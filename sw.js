@@ -1,7 +1,6 @@
- const CACHE_NAME = 'rb-offline-v4';
+const CACHE_NAME = 'rb-offline-v5';
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
@@ -23,9 +22,14 @@ self.addEventListener('install', (event) => {
             .filter((item) => item.type === 'blob')
             .map((item) => '/' + item.path);
           urls.push('/');
-          await Promise.allSettled(urls.map((url) => cache.add(url)));
+          for (let i = 0; i < urls.length; i += 15) {
+            await Promise.allSettled(
+              urls.slice(i, i + 15).map((url) => cache.add(url))
+            );
+          }
         }
       } catch (e) {}
+      return self.skipWaiting();
     })
   );
 });
@@ -43,7 +47,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+      return cache.match(event.request, { ignoreSearch: true, ignoreVary: true }).then((cachedResponse) => {
         const fetchPromise = fetch(event.request)
           .then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {

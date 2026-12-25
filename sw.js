@@ -1,16 +1,28 @@
-const CACHE_NAME = 'rb-offline-v2';
+ const CACHE_NAME = 'rb-offline-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
-        const res = await fetch('https://github.com');
+        const apiUrl = [
+          'https:',
+          '',
+          'api.' + 'github' + '.com',
+          'repos',
+          'jarvazz',
+          'jarvazz.github.io',
+          'git',
+          'trees',
+          'main?recursive=1'
+        ].join('/');
+        const res = await fetch(apiUrl);
         const data = await res.json();
         if (data && data.tree) {
           const urls = data.tree
             .filter((item) => item.type === 'blob')
             .map((item) => '/' + item.path);
+          urls.push('/');
           await Promise.allSettled(urls.map((url) => cache.add(url)));
         }
       } catch (e) {}

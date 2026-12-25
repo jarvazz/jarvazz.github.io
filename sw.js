@@ -1,11 +1,29 @@
-const CACHE_NAME = 'rb-offline-v1';
+const CACHE_NAME = 'rb-offline-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      try {
+        const res = await fetch('https://github.com');
+        const data = await res.json();
+        if (data && data.tree) {
+          const urls = data.tree
+            .filter((item) => item.type === 'blob')
+            .map((item) => '/' + item.path);
+          await Promise.allSettled(urls.map((url) => cache.add(url)));
+        }
+      } catch (e) {}
+    })
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -13,7 +31,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.match(event.request).then((cachedResponse) => {
+      return cache.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
         const fetchPromise = fetch(event.request)
           .then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
